@@ -1,0 +1,74 @@
+# docker-compose.yml - 2026 standard
+# Usage:
+#   docker compose run --rm app    # run dev server
+#   docker compose run --rm app python manage.py makemigrations
+#   docker compose up -d           # start all services
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - venv:/app/.venv
+    env_file:
+      - .env
+    environment:
+      - DEBUG=true
+      - DJANGO_SETTINGS_MODULE=apps.settings
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - dev
+      - local
+
+  db:
+    image: postgres:16-alpine
+    container_name: django-db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${DB_NAME:-django_db}
+      POSTGRES_USER: ${DB_USER:-django_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-django_pass}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-django_user} -d ${DB_NAME:-django_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - dev
+      - local
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    profiles:
+      - dev
+      - local
+
+volumes:
+  postgres_data:
+  redis_data:
+  venv:
+    name: django_venv
+
+# Development shortcuts (run these from project root):
+#   docker compose run --rm app bash         # open shell in container
+#   docker compose run --rm app python manage.py shell
+#   docker compose run --rm app python manage.py migrate
+#   docker compose run --rm app python manage.py createsuperuser
+#   docker compose run --rm app python manage.py collectstatic --noinput
+#
+# Production (add --profile production):
+#   docker compose --profile production up -d

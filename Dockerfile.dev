@@ -1,0 +1,54 @@
+# Dockerfile.dev - Development container with uv
+# Usage: docker compose --profile dev up -d
+# or: docker build -f Dockerfile.dev -t django-template:dev .
+
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    ffmpeg \
+    libsm6 \
+    libxext6 \
+    libgl1 \
+    libpq5 \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN pip install --no-cache-dir uv
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_PROJECT_ENVIRONMENT=/app/.venv \
+    VIRTUAL_ENV=/app/.venv \
+    PATH="/app/.venv/bin:$PATH" \
+    DJANGO_SETTINGS_MODULE=apps.settings \
+    PYTHONPATH="/app"
+
+# Create virtual environment and install dependencies
+RUN uv venv /app/.venv
+
+# Copy project files
+COPY . /app
+
+# Sync dependencies (development mode with editable installs)
+RUN uv sync --all-extras
+
+# Create non-root user
+RUN useradd -m -u 1000 appuser && \
+    chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s \
+    CMD python -c "import django; django.setup(); from django.core.management import call_command; call_command('check', '--deploy', verbosity=0)" || exit 1
+
+# Run development server
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

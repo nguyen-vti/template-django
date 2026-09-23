@@ -1,0 +1,83 @@
+[project]
+name = "django-template"
+version = "0.1.0"
+description = "Django 5.2 LTS template project for 2026"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "djangorestframework>=3.16,<3.17",
+    "djangorestframework-simplejwt>=5.5,<5.6",
+    "djoser>=2.3,<3.0",
+    "drf-yasg>=1.22,<1.23",
+    "drf-nested-routers>=0.94,<0.95",
+    "django-cors-headers>=4.7,<4.8",
+    "django-filter>=25.0,<25.1",
+    "social-auth-app-django>=5.7,<5.8",
+    "social-auth-core>=4.8,<4.9",
+    "PyJWT>=2.10,<2.11",
+    "cryptography>=44.0,<45.0",
+    "requests>=2.32,<2.33",
+    "Pillow>=11.0,<12.0",
+    "django-templated-mail>=1.1,<1.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "autopep8>=2.1,<2.2",
+    "pycodestyle>=2.12,<2.13",
+    "ruff>=0.8,<0.9",
+    "pytest>=8.3,<8.4",
+    "pytest-django>=4.10,<4.11",
+    "pytest-cov>=6.1,<6.2",
+    "ipython>=8.30,<8.31",
+    "debugpy>=1.8,<1.9",
+]
+
+[tool.uv]
+dev-dependencies = [
+    "autopep8>=2.1,<2.2",
+    "pycodestyle>=2.12,<2.13",
+    "ruff>=0.8,<0.9",
+    "pytest>=8.3,<8.4",
+    "pytest-django>=4.10,<4.11",
+    "pytest-cov>=6.1,<6.2",
+    "ipython>=8.30,<8.31",
+    "debugpy>=1.8,<1.9",
+]
+
+[tool.uv.workspace]
+members = ["apps"]
+
+[tool.uv.sources]
+apps = { path = "apps", editable = true }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "apps.settings"
+pythonpath = ["."]
+addopts = [
+    "--verbose",
+    "--cov=apps",
+    "--cov-report=term-missing",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+exclude = [
+    "migrations",
+    "node_modules",
+    ".venv",
+    "__pycache__",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B", "C4", "ISC"]
+ignore = ["E501", "B008"]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["apps*"]

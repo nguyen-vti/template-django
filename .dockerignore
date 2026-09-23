@@ -9,15 +9,14 @@ __pycache__
 *$py.class
 *.so
 
-# Virtual environment
-venv/
-env/
-ENV/
-.venv
+# uv virtual environment
+.venv/
+.uv/
+uv.lock
 
 # IDE
-.vscode
-.idea
+.idea/
+.vscode/
 *.swp
 *.swo
 *~
@@ -27,6 +26,7 @@ ENV/
 .coverage
 htmlcov/
 .tox/
+.nox/
 
 # Database
 *.sqlite3
@@ -53,3 +53,34 @@ dist/
 # OS files
 .DS_Store
 Thumbs.db
+
+# uv lock file (generated, keep in sync with pyproject.toml)
+# uv.lock is tracked in git for reproducibility
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# VSCode
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Migration files (generated)
+apps/*/migrations/
+!apps/*/migrations/__init__.py
+
+# Static files (collected)
+staticfiles/
+/static/
+
+# .env files
+.env.local
+.env.development
+.env.production
+.env.testing
+
+# Pyproject backup
+pyproject.toml.bak
+requirements.txt.bak
