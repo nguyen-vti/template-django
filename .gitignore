@@ -280,3 +280,7 @@ Thumbs.db
 **/.vscode/**
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Static files (collected by collectstatic)
+staticfiles/
+/static/
