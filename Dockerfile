@@ -7,18 +7,22 @@ WORKDIR /build
 # Install uv
 RUN pip install --no-cache-dir uv
 
-# Copy project metadata first for optimal layer caching
-COPY pyproject.toml .
+# Copy project files
+COPY pyproject.toml uv.lock* ./
 
-# Install dependencies into a virtual environment
-RUN uv sync --frozen --no-dev --no-editable --target /opt/venv
+# Copy the apps package
+COPY apps/ ./apps/
+COPY manage.py ./
+
+# Install dependencies and the project as editable
+RUN uv sync --frozen --no-dev
 
 # Stage 2: Runtime image
 FROM python:3.12-slim AS runtime
 
 WORKDIR /app
 
-# Install runtime system dependencies
+# Install system dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ffmpeg \
@@ -31,7 +35,7 @@ RUN apt-get update && \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the virtual environment from builder
-COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /build/.venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Set environment variables
@@ -41,9 +45,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Copy application code
 COPY . /app
-
-# Ensure .venv exists for uv in dev mode
-RUN mkdir -p /app/.venv && uv sync --frozen --no-dev
 
 # Create non-root user for security
 RUN useradd -m -u 1000 appuser && \
@@ -57,5 +58,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=10s \
     CMD python -c "import django; django.setup()" || exit 1
 
 # For development, use runserver
-# For production, use: CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "--timeout", "120", "apps.wsgi:application"]
+# For production, use: gunicorn --bind 0.0.0.0:8000 --workers 4 --timeout 120 apps.wsgi:application
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

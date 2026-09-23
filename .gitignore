@@ -284,3 +284,4 @@ Thumbs.db
 # Static files (collected by collectstatic)
 staticfiles/
 /static/
+.python-version

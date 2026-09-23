@@ -1,25 +1,32 @@
-# docker-compose.yml - 2026 standard
+# docker-compose.yml - 2026 Standard
 # Usage:
-#   docker compose run --rm app    # run dev server
-#   docker compose run --rm app python manage.py makemigrations
-#   docker compose up -d           # start all services
+#   docker compose --profile dev up           # Start all services
+#   docker compose run --rm app bash          # Open shell
+#   docker compose run --rm app python manage.py migrate
 
 services:
+  # Development app with uv-managed venv
   app:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     command: python manage.py runserver 0.0.0.0:8000
     ports:
       - "8000:8000"
     volumes:
       - .:/app
-      - venv:/app/.venv
+      - uv_cache:/root/.cache/uv
     env_file:
       - .env
     environment:
       - DEBUG=true
       - DJANGO_SETTINGS_MODULE=apps.settings
+      - DB_ENGINE=django.db.backends.postgresql
+      - DB_NAME=django_db
+      - DB_USER=django_user
+      - DB_PASSWORD=django_pass
+      - DB_HOST=db
+      - DB_PORT=5432
     depends_on:
       db:
         condition: service_healthy
@@ -27,6 +34,7 @@ services:
       - dev
       - local
 
+  # PostgreSQL database
   db:
     image: postgres:16-alpine
     container_name: django-db
@@ -47,10 +55,11 @@ services:
       - dev
       - local
 
+  # Redis for caching/sessions
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    container_name: django-redis
+    # Internal only - no external port mapping to avoid conflicts
     volumes:
       - redis_data:/data
     profiles:
@@ -60,15 +69,15 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  venv:
-    name: django_venv
+  uv_cache:
 
-# Development shortcuts (run these from project root):
-#   docker compose run --rm app bash         # open shell in container
-#   docker compose run --rm app python manage.py shell
+# Quick reference:
+#   docker compose --profile dev up -d
 #   docker compose run --rm app python manage.py migrate
 #   docker compose run --rm app python manage.py createsuperuser
-#   docker compose run --rm app python manage.py collectstatic --noinput
+#   docker compose run --rm app python manage.py shell
+#   docker compose down
 #
-# Production (add --profile production):
+# Production:
 #   docker compose --profile production up -d
+#   (Uses main Dockerfile + gunicorn)
