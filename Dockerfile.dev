@@ -24,19 +24,18 @@ RUN pip install --no-cache-dir uv
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    UV_PYTHON=3.12 \
     UV_PROJECT_ENVIRONMENT=/app/.venv \
     VIRTUAL_ENV=/app/.venv \
     PATH="/app/.venv/bin:$PATH" \
     DJANGO_SETTINGS_MODULE=apps.settings \
     PYTHONPATH="/app"
 
-# Create virtual environment and install dependencies
-RUN uv venv /app/.venv
-
 # Copy project files
 COPY . /app
 
-# Sync dependencies (development mode with editable installs)
+# Create virtual environment and install dependencies
+# Run BEFORE user switch so uv can write to .venv
 RUN uv sync --all-extras
 
 # Create non-root user

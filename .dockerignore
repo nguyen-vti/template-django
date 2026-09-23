@@ -84,3 +84,4 @@ staticfiles/
 # Pyproject backup
 pyproject.toml.bak
 requirements.txt.bak
+.python-version
