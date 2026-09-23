@@ -86,7 +86,6 @@ ipython_config.py
 # uv virtual environment
 .venv/
 .uv/
-uv.lock
 
 # pipenv
 Pipfile.lock
