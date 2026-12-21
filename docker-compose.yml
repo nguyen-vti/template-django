@@ -18,8 +18,6 @@ services:
     volumes:
       # Mount apps source code for hot-reloading (overwrite only apps/)
       - ./apps:/app/apps
-      # Preserve .venv from the image (anonymous volume)
-      - /app/.venv
       # Cache uv downloads
       - uv_cache:/root/.cache/uv
     env_file:
