@@ -1,56 +1,62 @@
-# Multi-stage build for optimized image size
+# Multi-stage build with uv for 2026 standard
+# Stage 1: Build dependencies with uv
 FROM python:3.12-slim AS builder
 
-# Install build dependencies
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
 
-# Create virtual environment
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# Install uv
+RUN pip install --no-cache-dir uv
 
-# Copy requirements first for better layer caching
-COPY requirements.txt .
+# Copy project files
+COPY pyproject.toml uv.lock* ./
 
-# Install Python dependencies
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+# Copy the apps package
+COPY apps/ ./apps/
+COPY manage.py ./
 
-# Final stage
-FROM python:3.12-slim
+# Install dependencies and the project as editable
+RUN uv sync --frozen --no-dev
 
-# Install runtime dependencies only
+# Stage 2: Runtime image
+FROM python:3.12-slim AS runtime
+
+WORKDIR /app
+
+# Install system dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ffmpeg \
     libsm6 \
     libxext6 \
+    libgl1 \
     zbar-tools \
     libzbar0 \
+    libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy virtual environment from builder
-COPY --from=builder /opt/venv /opt/venv
+# Copy the virtual environment from builder
+COPY --from=builder /build/.venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-WORKDIR /app
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH="/app"
 
 # Copy application code
 COPY . /app
-
-# Collect static files
-RUN python manage.py collectstatic --no-input
 
 # Create non-root user for security
 RUN useradd -m -u 1000 appuser && \
     chown -R appuser:appuser /app
 USER appuser
 
-EXPOSE 5000
+EXPOSE 8000
 
-# Note: Using Django's runserver for development/testing
-# For production, use a WSGI server like gunicorn:
-# CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "apps.wsgi:application"]
-CMD ["python", "manage.py", "runserver", "0.0.0.0:5000"]
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s \
+    CMD python -c "import django; django.setup()" || exit 1
+
+# For development, use runserver
+# For production, use: gunicorn --bind 0.0.0.0:8000 --workers 4 --timeout 120 apps.wsgi:application
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

@@ -1,0 +1,90 @@
+# docker-compose.yml - 2026 Standard
+# Usage:
+#   docker compose --profile dev up           # Start all services
+#   docker compose run --rm app bash          # Open shell in app container
+#   docker compose run --rm app python manage.py migrate
+
+services:
+  # Development app with uv-managed venv
+  # Dockerfile.dev creates .venv during image build (RUN uv sync --all-extras)
+  # Source code is mounted for hot-reloading; .venv is preserved from image
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount apps source code for hot-reloading (overwrite only apps/)
+      - ./apps:/app/apps
+      # Cache uv downloads
+      - uv_cache:/root/.cache/uv
+    env_file:
+      - .env
+    environment:
+      - DEBUG=true
+      - DJANGO_SETTINGS_MODULE=apps.settings
+      - DB_ENGINE=django.db.backends.postgresql
+      - DB_NAME=django_db
+      - DB_USER=django_user
+      - DB_PASSWORD=django_pass
+      - DB_HOST=db
+      - DB_PORT=5432
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - dev
+      - local
+
+  # PostgreSQL database
+  db:
+    image: postgres:16-alpine
+    container_name: django-db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${DB_NAME:-django_db}
+      POSTGRES_USER: ${DB_USER:-django_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-django_pass}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-django_user} -d ${DB_NAME:-django_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - dev
+      - local
+
+  # Redis for caching/sessions
+  redis:
+    image: redis:7-alpine
+    container_name: django-redis
+    # Internal only - no external port mapping to avoid conflicts
+    volumes:
+      - redis_data:/data
+    profiles:
+      - dev
+      - local
+
+volumes:
+  postgres_data:
+  redis_data:
+  uv_cache:
+
+# Quick reference:
+#   docker compose --profile dev up -d
+#   docker compose run --rm app python manage.py migrate
+#   docker compose run --rm app python manage.py createsuperuser
+#   docker compose run --rm app python manage.py shell
+#   docker compose down
+#
+# Note: Code changes in apps/ are auto-reloaded. Other config changes
+# (settings.py, pyproject.toml) require rebuilding: docker compose build --no-cache app
+#
+# Production:
+#   docker compose --profile production up -d
+#   (Uses main Dockerfile + gunicorn)

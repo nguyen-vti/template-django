@@ -1,4 +1,6 @@
 #
+# CI/CD Pipeline - 2026 Standard using uv
+#
 name: Build and Release Docker Image
 
 # Run on pushes to main branch and on version tags
@@ -15,47 +17,68 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  build-and-push-image:
+  # Install and verify dependencies
+  verify:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-toolchain-management: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen --all-extras
+
+      - name: Lint with ruff
+        run: uv run ruff check .
+
+      - name: Run tests
+        run: uv run pytest
+
+  # Build and push Docker image
+  build-and-push-image:
+    runs-on: ubuntu-latest
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-        
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-toolchain-management: true
+
       - name: Log in to the Container registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-          
+
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            # set latest tag for main branch
             type=raw,value=latest,enable={{is_default_branch}}
-            # tag with version on release tags (v1.0.0 -> 1.0.0)
             type=semver,pattern={{version}}
-            # tag with major.minor on release tags (v1.0.0 -> 1.0)
             type=semver,pattern={{major}}.{{minor}}
-            # tag with major on release tags (v1.0.0 -> 1)
             type=semver,pattern={{major}}
-            # tag with branch name
             type=ref,event=branch
-            # tag with pr number
             type=ref,event=pr
-            # tag with commit sha
             type=sha,prefix={{branch}}-
-            
+
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
@@ -65,7 +88,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          platforms: linux/amd64
-          
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            UV_VERSION=0.5.23
+
       - name: Image digest
         run: echo "Image pushed with tags:${{ steps.meta.outputs.tags }}"
+
+  # Deploy to staging/production
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push-image
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    environment: ${{ github.ref == 'refs/heads/main' && 'staging' || 'production' }}
+    steps:
+      - name: Deploy notification
+        run: echo "Deploy triggered for ${{ github.ref }}"
